@@ -1,11 +1,11 @@
 mod ast;
-
 use crate::lexer::tokens::TokenKind::{ASSIGN, IDENT};
 use crate::lexer::{Lexer, tokens::Token};
-use crate::parser::ast::Stmt;
+use crate::parser::ast::{Expr, Stmt};
 
 #[allow(dead_code, unused)]
 pub struct Parser {
+    source: String,
     tokens: Vec<Token>,
     pos: usize,
 }
@@ -14,6 +14,7 @@ pub struct Parser {
 impl Parser {
     pub fn new(lexer: Lexer) -> Self {
         Self {
+            source: String::from(lexer.get_source()),
             tokens: lexer.collect(),
             pos: 0,
         }
@@ -43,8 +44,10 @@ impl Parser {
         while !self.is_at_end() {
             if let Some(token) = self.peek() {
                 match token.kind {
-                    IDENT => self.parse_ident(),
-                    _ => {}
+                    IDENT => statements.push(self.parse_assign()),
+                    _ => {
+                        self.advance();
+                    }
                 }
             }
         }
@@ -52,25 +55,57 @@ impl Parser {
         statements
     }
 
-    fn parse_ident(&mut self) {
-        if let Some(token) = self.peek_next() {
-            if token.kind == ASSIGN {
-                self.parse_assign()
-            }
-        }
-        return;
+    fn token_text(&self, token: &Token) -> &str {
+        &self.source[token.pos.clone()]
     }
 
-    fn parse_assign(&mut self) {
-        todo!()
+    fn parse_assign(&mut self) -> Stmt {
+        let name = self.advance().unwrap();
+
+        if self.peek().unwrap().kind != ASSIGN {
+            panic!("Expected '=' after identifier");
+        }
+
+        self.advance();
+
+        let body = self.parse_expr();
+
+        Stmt::Define {
+            name: self.token_text(&name).to_string(),
+            body,
+        }
+    }
+
+    fn parse_expr(&mut self) -> Expr {
+        let token = self.advance().unwrap();
+
+        match token.kind {
+            IDENT => Expr::Identifier(self.token_text(&token).to_string()),
+            _ => todo!("Unsupported expression"),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-
+    use crate::parser::ast::Expr::Identifier;
+    use crate::{
+        lexer::Lexer,
+        parser::{Parser, ast::Stmt},
+    };
     #[test]
     fn parser_test() {
-        todo!()
+        let source = String::from("a = a");
+        let lexer = Lexer::new(source);
+        let mut parser = Parser::new(lexer);
+        let ast = parser.parse();
+
+        assert_eq!(
+            ast[0],
+            Stmt::Define {
+                name: String::from("a"),
+                body: Identifier(String::from("a"))
+            }
+        )
     }
 }
