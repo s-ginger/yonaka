@@ -1,5 +1,5 @@
 mod ast;
-use crate::lexer::tokens::TokenKind::{ASSIGN, IDENT};
+use crate::lexer::tokens::TokenKind::{ASSIGN, FLOAT, IDENT, INT};
 use crate::lexer::{Lexer, tokens::Token};
 use crate::parser::ast::{Expr, Stmt};
 
@@ -38,6 +38,10 @@ impl Parser {
         self.pos >= self.tokens.len()
     }
 
+    fn token_text(&self, token: &Token) -> &str {
+        &self.source[token.pos.clone()]
+    }
+
     pub fn parse(&mut self) -> Vec<Stmt> {
         let mut statements = Vec::new();
 
@@ -53,10 +57,6 @@ impl Parser {
         }
 
         statements
-    }
-
-    fn token_text(&self, token: &Token) -> &str {
-        &self.source[token.pos.clone()]
     }
 
     fn parse_assign(&mut self) -> Stmt {
@@ -81,9 +81,12 @@ impl Parser {
 
         match token.kind {
             IDENT => Expr::Identifier(self.token_text(&token).to_string()),
+            INT => Expr::LiteralInt(self.token_text(&token).parse::<i64>().unwrap()),
+            FLOAT => Expr::LiteralFloat(self.token_text(&token).parse::<f64>().unwrap()),
             _ => todo!("Unsupported expression"),
         }
     }
+    
 }
 
 #[cfg(test)]
