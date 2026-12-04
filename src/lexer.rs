@@ -42,6 +42,15 @@ impl Lexer {
                 pos: (start..self.pos).into(),
             });
         }
+        
+        if self.peek() == '=' {
+            self.advance();
+
+            return Some(Token {
+                kind: tokens::TokenKind::ASSIGN,
+                pos: (start..self.pos).into(),
+            });
+        }
 
         if self.peek() == '-' {
             self.advance();
