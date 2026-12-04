@@ -27,7 +27,7 @@ impl Lexer {
         self.src[self.pos..].chars().nth(1).unwrap_or('\0')
     }
 
-    pub fn next_token(&mut self) -> Option<Token> {
+    fn next_token(&mut self) -> Option<Token> {
         while self.peek().is_whitespace() {
             self.advance();
         }
@@ -102,6 +102,15 @@ impl Lexer {
     }
 }
 
+impl Iterator for Lexer {
+    type Item = Token;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.next_token()
+    }
+}
+
+
 #[cfg(test)]
 mod tests {
     use crate::lexer::Token;
@@ -114,50 +123,50 @@ mod tests {
         let source = String::from("\\\\id->12->0.12=");
         let mut lexer = Lexer::new(source);
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::BACKSLASH,
                 pos: (0..1).into(),
             })
         );
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::BACKSLASH,
                 pos: (1..2).into(),
             })
         );
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::IDENT,
                 pos: (2..4).into(),
             })
         );
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::ARROW,
                 pos: (4..6).into(),
             })
         );
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::INT,
                 pos: (6..8).into(),
             })
         );
-        lexer.next_token();
+        lexer.next();
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::FLOAT,
                 pos: (10..14).into(),
             })
         );
         assert_eq!(
-            lexer.next_token(),
+            lexer.next(),
             Some(Token {
                 kind: TokenKind::ASSIGN,
                 pos: (14..15).into(),
