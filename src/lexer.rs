@@ -110,7 +110,6 @@ impl Iterator for Lexer {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use crate::lexer::Token;
