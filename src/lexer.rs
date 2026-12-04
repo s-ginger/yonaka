@@ -1,11 +1,13 @@
 mod tokens;
 use crate::lexer::tokens::Token;
 
+#[allow(dead_code, unused)]
 pub struct Lexer {
     src: String,
     pos: usize,
 }
 
+#[allow(dead_code, unused)]
 impl Lexer {
     pub fn new(src: String) -> Self {
         return Self { src, pos: 0 };
@@ -41,6 +43,52 @@ impl Lexer {
             });
         }
 
+        if self.peek() == '-' {
+            self.advance();
+
+            if self.peek() == '>' {
+                self.advance();
+                return Some(Token {
+                    kind: tokens::TokenKind::ARROW,
+                    pos: (start..self.pos).into(),
+                });
+            }
+        }
+
+        if char::is_alphabetic(self.peek()) {
+            while char::is_alphabetic(self.peek()) {
+                self.advance();
+            }
+
+            return Some(Token {
+                kind: tokens::TokenKind::IDENT,
+                pos: (start..self.pos).into(),
+            });
+        }
+
+        if self.peek().is_ascii_digit() {
+            while self.peek().is_ascii_digit() {
+                self.advance();
+            }
+
+            let mut kind = tokens::TokenKind::INT;
+
+            if self.peek() == '.' {
+                self.advance();
+
+                while self.peek().is_ascii_digit() {
+                    self.advance();
+                }
+
+                kind = tokens::TokenKind::FLOAT;
+            }
+
+            return Some(Token {
+                kind,
+                pos: (start..self.pos).into(),
+            });
+        }
+
         return None;
     }
 }
@@ -54,7 +102,7 @@ mod tests {
 
     #[test]
     fn lexer_test() {
-        let source = String::from("\\\\");
+        let source = String::from("\\\\id->12->0.12");
         let mut lexer = Lexer::new(source);
         assert_eq!(
             lexer.next_token(),
@@ -68,6 +116,35 @@ mod tests {
             Some(Token {
                 kind: TokenKind::BACKSLASH,
                 pos: (1..2).into(),
+            })
+        );
+        assert_eq!(
+            lexer.next_token(),
+            Some(Token {
+                kind: TokenKind::IDENT,
+                pos: (2..4).into(),
+            })
+        );
+        assert_eq!(
+            lexer.next_token(),
+            Some(Token {
+                kind: TokenKind::ARROW,
+                pos: (4..6).into(),
+            })
+        );
+        assert_eq!(
+            lexer.next_token(),
+            Some(Token {
+                kind: TokenKind::INT,
+                pos: (6..8).into(),
+            })
+        );
+        lexer.next_token();
+        assert_eq!(
+            lexer.next_token(),
+            Some(Token {
+                kind: TokenKind::FLOAT,
+                pos: (10..14).into(),
             })
         );
     }
