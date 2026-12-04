@@ -42,7 +42,7 @@ impl Lexer {
                 pos: (start..self.pos).into(),
             });
         }
-        
+
         if self.peek() == '=' {
             self.advance();
 
