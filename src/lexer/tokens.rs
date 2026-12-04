@@ -1,8 +1,9 @@
 use core::range::Range;
 
-
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TokenKind {
+    EOF,
+
     IDENT,
     INT,
     FLOAT,
@@ -11,9 +12,11 @@ pub enum TokenKind {
 
     BACKSLASH,
     ARROW,
+
+    UNKNOWN,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Token {
     pub kind: TokenKind,
     pub pos: Range<usize>,

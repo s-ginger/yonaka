@@ -1,5 +1,5 @@
-mod tokens;
-use crate::lexer::tokens::Token;
+pub mod tokens;
+use crate::lexer::tokens::{Token, TokenKind::UNKNOWN};
 
 #[allow(dead_code, unused)]
 pub struct Lexer {
@@ -13,92 +13,108 @@ impl Lexer {
         return Self { src, pos: 0 };
     }
 
-    pub fn advance(&mut self) {
-        if let Some(ch) = self.src[self.pos..].chars().next() {
+    fn advance(&mut self) {
+        if let Some(ch) = self.peek() {
             self.pos += ch.len_utf8();
         }
     }
 
-    pub fn peek(&self) -> char {
-        self.src[self.pos..].chars().next().unwrap_or('\0')
+    fn peek(&self) -> Option<char> {
+        self.src[self.pos..].chars().next()
     }
 
-    pub fn peek_next(&self) -> char {
-        self.src[self.pos..].chars().nth(1).unwrap_or('\0')
+    fn peek_next(&self) -> Option<char> {
+        self.src[self.pos..].chars().nth(1)
     }
 
-    fn next_token(&mut self) -> Option<Token> {
-        while self.peek().is_whitespace() {
+    pub fn token_text(&self, token: &Token) -> &str {
+        &self.src[token.pos.clone()]
+    }
+
+    pub fn get_source(&self) -> &str {
+        self.src.as_str()
+    }
+
+    fn next_token(&mut self) -> Token {
+        while self.peek().is_some_and(char::is_whitespace) {
             self.advance();
         }
 
         let start = self.pos;
 
-        if self.peek() == '\\' {
+        if matches!(self.peek(), Some('\\')) {
             self.advance();
 
-            return Some(Token {
+            return Token {
                 kind: tokens::TokenKind::BACKSLASH,
                 pos: (start..self.pos).into(),
-            });
+            };
         }
 
-        if self.peek() == '=' {
+        if matches!(self.peek(), Some('=')) {
             self.advance();
 
-            return Some(Token {
+            return Token {
                 kind: tokens::TokenKind::ASSIGN,
                 pos: (start..self.pos).into(),
-            });
+            };
         }
 
-        if self.peek() == '-' {
+        if matches!(self.peek(), Some('-')) {
             self.advance();
 
-            if self.peek() == '>' {
+            if matches!(self.peek(), Some('>')) {
                 self.advance();
-                return Some(Token {
+                return Token {
                     kind: tokens::TokenKind::ARROW,
                     pos: (start..self.pos).into(),
-                });
+                };
             }
+
+            return Token {
+                kind: UNKNOWN,
+                pos: (start..self.pos).into(),
+            };
         }
 
-        if char::is_alphabetic(self.peek()) {
-            while char::is_alphabetic(self.peek()) {
+        if self.peek().is_some_and(char::is_alphabetic) {
+            while self.peek().is_some_and(char::is_alphabetic) {
                 self.advance();
             }
 
-            return Some(Token {
+            return Token {
                 kind: tokens::TokenKind::IDENT,
                 pos: (start..self.pos).into(),
-            });
+            };
         }
 
-        if self.peek().is_ascii_digit() {
-            while self.peek().is_ascii_digit() {
+        if self.peek().is_some_and(|ch| ch.is_ascii_digit()) {
+            while self.peek().is_some_and(|ch| ch.is_ascii_digit()) {
                 self.advance();
             }
 
             let mut kind = tokens::TokenKind::INT;
 
-            if self.peek() == '.' {
+            if self.peek() == Some('.') {
                 self.advance();
 
-                while self.peek().is_ascii_digit() {
+                while self.peek().is_some_and(|ch| ch.is_ascii_digit()) {
                     self.advance();
                 }
 
                 kind = tokens::TokenKind::FLOAT;
             }
 
-            return Some(Token {
+            return Token {
                 kind,
                 pos: (start..self.pos).into(),
-            });
+            };
         }
 
-        return None;
+        return Token {
+            kind: tokens::TokenKind::EOF,
+            pos: (start..self.pos).into(),
+        };
     }
 }
 
@@ -106,7 +122,11 @@ impl Iterator for Lexer {
     type Item = Token;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.next_token()
+        if let Some(_) = self.peek() {
+            Some(self.next_token())
+        } else {
+            None
+        }
     }
 }
 
