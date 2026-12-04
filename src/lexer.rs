@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn lexer_test() {
-        let source = String::from("\\\\id->12->0.12");
+        let source = String::from("\\\\id->12->0.12=");
         let mut lexer = Lexer::new(source);
         assert_eq!(
             lexer.next_token(),
@@ -154,6 +154,13 @@ mod tests {
             Some(Token {
                 kind: TokenKind::FLOAT,
                 pos: (10..14).into(),
+            })
+        );
+        assert_eq!(
+            lexer.next_token(),
+            Some(Token {
+                kind: TokenKind::ASSIGN,
+                pos: (14..15).into(),
             })
         );
     }
