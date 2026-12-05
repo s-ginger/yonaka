@@ -1,6 +1,6 @@
 mod ast;
 use crate::lexer::tokens::TokenKind::{
-    ASSIGN, DASH, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN, SLASH, STAR,
+    self, ARROW, ASSIGN, BACKSLASH, DASH, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN, SLASH, STAR,
 };
 use crate::lexer::{Lexer, tokens::Token};
 use crate::parser::ast::{Expr, Operator, Stmt, UnaryOp};
@@ -40,6 +40,18 @@ impl Parser {
         self.pos >= self.tokens.len()
     }
 
+    fn check(&self, kind: TokenKind) -> bool {
+        self.peek().is_some_and(|token| token.kind == kind)
+    }
+
+    fn consume(&mut self, kind: TokenKind, message: &str) -> Token {
+        if self.check(kind) {
+            return self.advance().unwrap();
+        }
+
+        panic!("{message}");
+    }
+
     fn token_text(&self, token: &Token) -> &str {
         &self.source[token.pos.clone()]
     }
@@ -64,11 +76,7 @@ impl Parser {
     fn parse_assign(&mut self) -> Stmt {
         let name = self.advance().unwrap();
 
-        if self.peek().is_none_or(|token| token.kind != ASSIGN) {
-            panic!("Expected '=' after identifier");
-        }
-
-        self.advance();
+        self.consume(ASSIGN, "Expected '=' after identifier");
 
         let body = self.parse_expr();
 
@@ -80,6 +88,34 @@ impl Parser {
 
     fn parse_expr(&mut self) -> Expr {
         self.parse_binary_expr(0)
+    }
+
+    fn parse_lambda(&mut self) -> Expr {
+        self.advance(); // consume '\'
+
+        let mut args = Vec::new();
+
+        while let Some(token) = self.peek() {
+            if token.kind == ARROW {
+                break;
+            }
+
+            if token.kind != IDENT {
+                panic!("Expected lambda parameter");
+            }
+
+            let param = self.advance().unwrap();
+            args.push(self.token_text(&param).to_string());
+        }
+
+        self.consume(ARROW, "Expected '->' after lambda parameters");
+
+        let body = self.parse_expr();
+
+        Expr::Lambda {
+            args,
+            body: Box::new(body),
+        }
     }
 
     fn token_to_op(&self, op: Token) -> Operator {
@@ -143,6 +179,10 @@ impl Parser {
     }
 
     fn parse_primary(&mut self) -> Expr {
+        if self.check(BACKSLASH) {
+            return self.parse_lambda();
+        }
+
         let token = self.advance().expect("Expected expression");
 
         match token.kind {
@@ -154,11 +194,7 @@ impl Parser {
 
             LPAREN => {
                 let expr = self.parse_expr();
-
-                if self.advance().is_none_or(|t| t.kind != RPAREN) {
-                    panic!("Expected ')'");
-                }
-
+                self.consume(RPAREN, "Expected ')'");
                 expr
             }
 
@@ -169,7 +205,7 @@ impl Parser {
 
 #[cfg(test)]
 mod tests {
-    use crate::parser::ast::Expr::Identifier;
+    use crate::parser::ast::Expr::{self, Identifier};
     use crate::{
         lexer::Lexer,
         parser::{Parser, ast::Stmt},
@@ -208,5 +244,24 @@ mod tests {
         let ast = parser.parse();
 
         assert_eq!(ast.len(), 1);
+    }
+
+    #[test]
+    fn lambda_test() {
+        let lexer = Lexer::new(r"a = \ x -> x".to_string());
+        let mut parser = Parser::new(lexer);
+
+        let ast = parser.parse();
+
+        assert_eq!(
+            ast[0],
+            Stmt::Define {
+                name: "a".to_string(),
+                body: Expr::Lambda {
+                    args: vec!["x".to_string()],
+                    body: Box::new(Expr::Identifier("x".to_string())),
+                },
+            }
+        );
     }
 }

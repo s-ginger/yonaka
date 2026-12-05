@@ -19,7 +19,7 @@ pub enum Expr {
         right: Box<Expr>,
     },
     Lambda {
-        args: String,
+        args: Vec<String>,
         body: Box<Expr>,
     },
 }
