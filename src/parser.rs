@@ -26,10 +26,6 @@ impl Parser {
         self.tokens.get(self.pos).cloned()
     }
 
-    fn peek_next(&self) -> Option<Token> {
-        self.tokens.get(self.pos + 1).cloned()
-    }
-
     fn advance(&mut self) -> Option<Token> {
         let token = self.tokens.get(self.pos)?.clone();
         self.pos += 1;

@@ -17,6 +17,8 @@ pub enum TokenKind {
     STAR,
     SLASH,
 
+    BANG,
+
     LPAREN,
     RPAREN,
 

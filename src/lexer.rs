@@ -26,10 +26,6 @@ impl Lexer {
         self.src[self.pos..].chars().next()
     }
 
-    fn peek_next(&self) -> Option<char> {
-        self.src[self.pos..].chars().nth(1)
-    }
-
     pub fn token_text(&self, token: &Token) -> &str {
         &self.src[token.pos.clone()]
     }
@@ -59,6 +55,15 @@ impl Lexer {
 
             return Token {
                 kind: tokens::TokenKind::ASSIGN,
+                pos: (start..self.pos).into(),
+            };
+        }
+
+        if matches!(self.peek(), Some('!')) {
+            self.advance();
+
+            return Token {
+                kind: tokens::TokenKind::BANG,
                 pos: (start..self.pos).into(),
             };
         }
