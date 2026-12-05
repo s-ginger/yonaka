@@ -1,7 +1,9 @@
 mod ast;
-use crate::lexer::tokens::TokenKind::{ASSIGN, FLOAT, IDENT, INT};
+use crate::lexer::tokens::TokenKind::{
+    ASSIGN, DASH, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN, SLASH, STAR,
+};
 use crate::lexer::{Lexer, tokens::Token};
-use crate::parser::ast::{Expr, Stmt};
+use crate::parser::ast::{Expr, Operator, Stmt, UnaryOp};
 
 #[allow(dead_code, unused)]
 pub struct Parser {
@@ -62,7 +64,7 @@ impl Parser {
     fn parse_assign(&mut self) -> Stmt {
         let name = self.advance().unwrap();
 
-        if self.peek().unwrap().kind != ASSIGN {
+        if self.peek().is_none_or(|token| token.kind != ASSIGN) {
             panic!("Expected '=' after identifier");
         }
 
@@ -77,16 +79,92 @@ impl Parser {
     }
 
     fn parse_expr(&mut self) -> Expr {
-        let token = self.advance().unwrap();
+        self.parse_binary_expr(0)
+    }
+
+    fn token_to_op(&self, op: Token) -> Operator {
+        match op.kind {
+            PLUS => Operator::Add,
+            DASH => Operator::Subtract,
+            STAR => Operator::Multiply,
+            SLASH => Operator::Divide,
+            _ => panic!("Unknown operator {}:{}", op.pos.start, op.pos.end),
+        }
+    }
+
+    fn parse_binary_expr(&mut self, min_precedence: u8) -> Expr {
+        let mut left = self.parse_unary();
+
+        while let Some(token) = self.peek() {
+            let precedence = match token.kind {
+                PLUS | DASH => 1,
+                STAR | SLASH => 2,
+                _ => break,
+            };
+
+            if precedence < min_precedence {
+                break;
+            }
+
+            let op = self.advance().unwrap();
+
+            let right = self.parse_binary_expr(precedence + 1);
+
+            left = Expr::Binary {
+                left: Box::new(left),
+                op: self.token_to_op(op),
+                right: Box::new(right),
+            };
+        }
+
+        left
+    }
+
+    fn parse_unary(&mut self) -> Expr {
+        if let Some(token) = self.peek() {
+            let op = match token.kind {
+                DASH => Some(UnaryOp::Negate),
+                PLUS => Some(UnaryOp::Positive),
+                // BANG => Some(UnaryOp::Not),
+                _ => None,
+            };
+
+            if let Some(op) = op {
+                self.advance();
+
+                return Expr::Unary {
+                    op,
+                    expr: Box::new(self.parse_unary()),
+                };
+            }
+        }
+
+        self.parse_primary()
+    }
+
+    fn parse_primary(&mut self) -> Expr {
+        let token = self.advance().expect("Expected expression");
 
         match token.kind {
             IDENT => Expr::Identifier(self.token_text(&token).to_string()),
+
             INT => Expr::LiteralInt(self.token_text(&token).parse::<i64>().unwrap()),
+
             FLOAT => Expr::LiteralFloat(self.token_text(&token).parse::<f64>().unwrap()),
-            _ => todo!("Unsupported expression"),
+
+            LPAREN => {
+                let expr = self.parse_expr();
+
+                if self.advance().is_none_or(|t| t.kind != RPAREN) {
+                    panic!("Expected ')'");
+                }
+
+                expr
+            }
+
+            _ => panic!("Unexpected token"),
         }
     }
-    
 }
 
 #[cfg(test)]
@@ -110,5 +188,25 @@ mod tests {
                 body: Identifier(String::from("a"))
             }
         )
+    }
+
+    #[test]
+    fn binary_precedence_test() {
+        let lexer = Lexer::new("a = 1 + 2 * 3".to_string());
+        let mut parser = Parser::new(lexer);
+
+        let ast = parser.parse();
+
+        assert_eq!(ast.len(), 1);
+    }
+
+    #[test]
+    fn unary_test() {
+        let lexer = Lexer::new("a = --5".to_string());
+        let mut parser = Parser::new(lexer);
+
+        let ast = parser.parse();
+
+        assert_eq!(ast.len(), 1);
     }
 }

@@ -1,5 +1,8 @@
 pub mod tokens;
-use crate::lexer::tokens::{Token, TokenKind::UNKNOWN};
+use crate::lexer::tokens::{
+    Token,
+    TokenKind::{DASH, LPAREN, PLUS, RPAREN, SLASH, STAR},
+};
 
 #[allow(dead_code, unused)]
 pub struct Lexer {
@@ -60,6 +63,46 @@ impl Lexer {
             };
         }
 
+        if matches!(self.peek(), Some('+')) {
+            self.advance();
+            return Token {
+                kind: PLUS,
+                pos: (start..self.pos).into(),
+            };
+        }
+
+        if matches!(self.peek(), Some('*')) {
+            self.advance();
+            return Token {
+                kind: STAR,
+                pos: (start..self.pos).into(),
+            };
+        }
+
+        if matches!(self.peek(), Some('/')) {
+            self.advance();
+            return Token {
+                kind: SLASH,
+                pos: (start..self.pos).into(),
+            };
+        }
+
+        if matches!(self.peek(), Some('(')) {
+            self.advance();
+            return Token {
+                kind: LPAREN,
+                pos: (start..self.pos).into(),
+            };
+        }
+
+        if matches!(self.peek(), Some(')')) {
+            self.advance();
+            return Token {
+                kind: RPAREN,
+                pos: (start..self.pos).into(),
+            };
+        }
+
         if matches!(self.peek(), Some('-')) {
             self.advance();
 
@@ -72,7 +115,7 @@ impl Lexer {
             }
 
             return Token {
-                kind: UNKNOWN,
+                kind: DASH,
                 pos: (start..self.pos).into(),
             };
         }
