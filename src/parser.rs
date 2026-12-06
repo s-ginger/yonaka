@@ -1,9 +1,12 @@
 mod ast;
+mod error;
 use crate::lexer::tokens::TokenKind::{
     self, ARROW, ASSIGN, BACKSLASH, DASH, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN, SLASH, STAR,
 };
 use crate::lexer::{Lexer, tokens::Token};
 use crate::parser::ast::{Expr, Operator, Stmt, UnaryOp};
+use crate::parser::error::{ParseError, ParseErrorKind, ParseResult};
+use std::range::Range;
 
 #[allow(dead_code, unused)]
 pub struct Parser {
@@ -20,6 +23,16 @@ impl Parser {
             tokens: lexer.collect(),
             pos: 0,
         }
+    }
+
+    fn error(&self, kind: ParseErrorKind, span: Range<usize>) -> ParseError {
+        ParseError { kind, span }
+    }
+
+    fn eof_error(&self, kind: ParseErrorKind) -> ParseError {
+        let pos = self.source.len();
+
+        self.error(kind, (pos..pos).into())
     }
 
     fn peek(&self) -> Option<Token> {
@@ -40,54 +53,72 @@ impl Parser {
         self.peek().is_some_and(|token| token.kind == kind)
     }
 
-    fn consume(&mut self, kind: TokenKind, message: &str) -> Token {
+    fn consume(&mut self, kind: TokenKind, message: &str) -> ParseResult<Token> {
         if self.check(kind) {
-            return self.advance().unwrap();
+            return Ok(self.advance().unwrap());
         }
 
-        panic!("{message}");
+        let error = if let Some(token) = self.peek() {
+            self.error(
+                ParseErrorKind::ExpectedToken {
+                    expected: message.to_string(),
+                },
+                token.pos,
+            )
+        } else {
+            self.eof_error(ParseErrorKind::ExpectedToken {
+                expected: message.to_string(),
+            })
+        };
+
+        Err(error)
     }
 
     fn token_text(&self, token: &Token) -> &str {
         &self.source[token.pos.clone()]
     }
 
-    pub fn parse(&mut self) -> Vec<Stmt> {
+    pub fn parse(&mut self) -> ParseResult<Vec<Stmt>> {
         let mut statements = Vec::new();
 
         while !self.is_at_end() {
             if let Some(token) = self.peek() {
                 match token.kind {
-                    IDENT => statements.push(self.parse_assign()),
+                    IDENT => statements.push(self.parse_assign()?),
                     _ => {
-                        self.advance();
+                        return Err(self.error(
+                            ParseErrorKind::UnexpectedToken {
+                                found: self.token_text(&token).to_string(),
+                            },
+                            token.pos,
+                        ));
                     }
                 }
             }
         }
 
-        statements
+        Ok(statements)
     }
 
-    fn parse_assign(&mut self) -> Stmt {
+    fn parse_assign(&mut self) -> ParseResult<Stmt> {
         let name = self.advance().unwrap();
 
-        self.consume(ASSIGN, "Expected '=' after identifier");
+        self.consume(ASSIGN, "Expected '=' after identifier")?;
 
-        let body = self.parse_expr();
+        let body = self.parse_expr()?;
 
-        Stmt::Define {
+        Ok(Stmt::Define {
             name: self.token_text(&name).to_string(),
             body,
-        }
+        })
     }
 
-    fn parse_expr(&mut self) -> Expr {
+    fn parse_expr(&mut self) -> ParseResult<Expr> {
         self.parse_binary_expr(0)
     }
 
-    fn parse_lambda(&mut self) -> Expr {
-        self.advance(); // consume '\'
+    fn parse_lambda(&mut self) -> ParseResult<Expr> {
+        self.advance();
 
         let mut args = Vec::new();
 
@@ -97,21 +128,26 @@ impl Parser {
             }
 
             if token.kind != IDENT {
-                panic!("Expected lambda parameter");
+                return Err(self.error(
+                    ParseErrorKind::UnexpectedToken {
+                        found: self.token_text(&token).to_string(),
+                    },
+                    token.pos,
+                ));
             }
 
             let param = self.advance().unwrap();
             args.push(self.token_text(&param).to_string());
         }
 
-        self.consume(ARROW, "Expected '->' after lambda parameters");
+        self.consume(ARROW, "Expected '->' after lambda parameters")?;
 
-        let body = self.parse_expr();
+        let body = self.parse_expr()?;
 
-        Expr::Lambda {
+        Ok(Expr::Lambda {
             args,
             body: Box::new(body),
-        }
+        })
     }
 
     fn token_to_op(&self, op: Token) -> Operator {
@@ -124,8 +160,8 @@ impl Parser {
         }
     }
 
-    fn parse_binary_expr(&mut self, min_precedence: u8) -> Expr {
-        let mut left = self.parse_unary();
+    fn parse_binary_expr(&mut self, min_precedence: u8) -> ParseResult<Expr> {
+        let mut left = self.parse_unary()?;
 
         while let Some(token) = self.peek() {
             let precedence = match token.kind {
@@ -139,8 +175,7 @@ impl Parser {
             }
 
             let op = self.advance().unwrap();
-
-            let right = self.parse_binary_expr(precedence + 1);
+            let right = self.parse_binary_expr(precedence + 1)?;
 
             left = Expr::Binary {
                 left: Box::new(left),
@@ -149,52 +184,76 @@ impl Parser {
             };
         }
 
-        left
+        Ok(left)
     }
 
-    fn parse_unary(&mut self) -> Expr {
+    fn parse_unary(&mut self) -> ParseResult<Expr> {
         if let Some(token) = self.peek() {
             let op = match token.kind {
                 DASH => Some(UnaryOp::Negate),
                 PLUS => Some(UnaryOp::Positive),
-                // BANG => Some(UnaryOp::Not),
                 _ => None,
             };
 
             if let Some(op) = op {
                 self.advance();
 
-                return Expr::Unary {
+                return Ok(Expr::Unary {
                     op,
-                    expr: Box::new(self.parse_unary()),
-                };
+                    expr: Box::new(self.parse_unary()?),
+                });
             }
         }
 
         self.parse_primary()
     }
 
-    fn parse_primary(&mut self) -> Expr {
+    fn parse_primary(&mut self) -> ParseResult<Expr> {
         if self.check(BACKSLASH) {
             return self.parse_lambda();
         }
 
-        let token = self.advance().expect("Expected expression");
+        let token = match self.advance() {
+            Some(token) => token,
+            None => {
+                return Err(self.eof_error(ParseErrorKind::UnexpectedEndOfInput));
+            }
+        };
+
+        let text = self.token_text(&token);
 
         match token.kind {
-            IDENT => Expr::Identifier(self.token_text(&token).to_string()),
+            IDENT => Ok(Expr::Identifier(text.to_string())),
 
-            INT => Expr::LiteralInt(self.token_text(&token).parse::<i64>().unwrap()),
+            INT => {
+                let value = text
+                    .parse::<i64>()
+                    .map_err(|_| self.error(ParseErrorKind::InvalidNumber, token.pos.clone()))?;
 
-            FLOAT => Expr::LiteralFloat(self.token_text(&token).parse::<f64>().unwrap()),
-
-            LPAREN => {
-                let expr = self.parse_expr();
-                self.consume(RPAREN, "Expected ')'");
-                expr
+                Ok(Expr::LiteralInt(value))
             }
 
-            _ => panic!("Unexpected token"),
+            FLOAT => {
+                let value = text
+                    .parse::<f64>()
+                    .map_err(|_| self.error(ParseErrorKind::InvalidNumber, token.pos.clone()))?;
+
+                Ok(Expr::LiteralFloat(value))
+            }
+
+            LPAREN => {
+                let expr = self.parse_expr()?;
+                self.consume(RPAREN, "Expected ')'")?;
+
+                Ok(expr)
+            }
+
+            _ => Err(self.error(
+                ParseErrorKind::UnexpectedToken {
+                    found: text.to_string(),
+                },
+                token.pos,
+            )),
         }
     }
 }
@@ -206,48 +265,44 @@ mod tests {
         lexer::Lexer,
         parser::{Parser, ast::Stmt},
     };
+
+    fn parse(source: &str) -> Vec<Stmt> {
+        let lexer = Lexer::new(source.to_string());
+        let mut parser = Parser::new(lexer);
+
+        parser.parse().unwrap()
+    }
+
     #[test]
     fn parser_test() {
-        let source = String::from("a = a");
-        let lexer = Lexer::new(source);
-        let mut parser = Parser::new(lexer);
-        let ast = parser.parse();
+        let ast = parse("a = a");
 
         assert_eq!(
             ast[0],
             Stmt::Define {
-                name: String::from("a"),
-                body: Identifier(String::from("a"))
+                name: "a".to_string(),
+                body: Identifier("a".to_string())
             }
-        )
+        );
     }
 
     #[test]
     fn binary_precedence_test() {
-        let lexer = Lexer::new("a = 1 + 2 * 3".to_string());
-        let mut parser = Parser::new(lexer);
-
-        let ast = parser.parse();
+        let ast = parse("a = 1 + 2 * 3");
 
         assert_eq!(ast.len(), 1);
     }
 
     #[test]
     fn unary_test() {
-        let lexer = Lexer::new("a = --5".to_string());
-        let mut parser = Parser::new(lexer);
-
-        let ast = parser.parse();
+        let ast = parse("a = --5");
 
         assert_eq!(ast.len(), 1);
     }
 
     #[test]
     fn lambda_test() {
-        let lexer = Lexer::new(r"a = \ x -> x".to_string());
-        let mut parser = Parser::new(lexer);
-
-        let ast = parser.parse();
+        let ast = parse(r"a = \ x -> x");
 
         assert_eq!(
             ast[0],
