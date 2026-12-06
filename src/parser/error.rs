@@ -1,5 +1,6 @@
 use std::range::Range;
 
+#[allow(dead_code, unused)]
 #[derive(Debug, Clone)]
 pub enum ParseErrorKind {
     ExpectedToken { expected: String },
@@ -8,6 +9,7 @@ pub enum ParseErrorKind {
     InvalidNumber,
 }
 
+#[allow(dead_code, unused)]
 #[derive(Debug, Clone)]
 pub struct ParseError {
     pub kind: ParseErrorKind,
