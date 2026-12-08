@@ -33,17 +33,15 @@ pub enum Operator {
     Multiply,
     Divide,
 
-    Equal,
-    NEqual,
+    Equal,  // ==
+    NEqual, // !=
 
-    GTEqual,
-    LTEqual,
+    GTEqual, // >=
+    LTEqual, // <=
 }
 
-#[allow(dead_code, unused)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum UnaryOp {
     Negate,
-    Positive,
     Not,
 }

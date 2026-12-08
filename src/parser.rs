@@ -1,7 +1,8 @@
 mod ast;
 mod error;
 use crate::lexer::tokens::TokenKind::{
-    self, ARROW, ASSIGN, BACKSLASH, DASH, EOF, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN, SLASH, STAR,
+    self, ARROW, ASSIGN, BACKSLASH, BANG, DASH, EOF, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN,
+    SLASH, STAR,
 };
 use crate::lexer::{Lexer, tokens::Token};
 use crate::parser::ast::{Expr, Operator, Stmt, UnaryOp};
@@ -85,7 +86,7 @@ impl Parser {
             if let Some(token) = self.peek() {
                 match token.kind {
                     IDENT => statements.push(self.parse_assign()?),
-                    EOF => return  Ok(statements),
+                    EOF => return Ok(statements),
                     _ => {
                         return Err(self.error(
                             ParseErrorKind::UnexpectedToken {
@@ -192,7 +193,7 @@ impl Parser {
         if let Some(token) = self.peek() {
             let op = match token.kind {
                 DASH => Some(UnaryOp::Negate),
-                PLUS => Some(UnaryOp::Positive),
+                BANG => Some(UnaryOp::Not),
                 _ => None,
             };
 
