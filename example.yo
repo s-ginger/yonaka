@@ -1,28 +1,9 @@
 package = 1213
 
+// x return x
 id = \x -> x
 
-not = \x -> x + 1 / (1 * 234)
+not = \x -> x + 1.0 / (1 * 234) // a text
 
-(*
-add2: a -> a 
-add2 = \ x -> x + 2
 
-i8
-i16
-i32
-i64
-i128
 
-f32 
-f64
-
-representation of typed pointer
-^i32
-
-a system size number of a pointer
-pointer
-
-value reppresents nothing in retrun not a NULL
-void 
-*)

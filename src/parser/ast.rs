@@ -24,6 +24,7 @@ pub enum Expr {
     },
 }
 
+#[allow(dead_code, unused)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Operator {
     Add,
@@ -31,6 +32,12 @@ pub enum Operator {
 
     Multiply,
     Divide,
+
+    Equal,
+    NEqual,
+
+    GTEqual,
+    LTEqual,
 }
 
 #[allow(dead_code, unused)]
