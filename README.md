@@ -1,3 +1,5 @@
+> [!NOTE]
+> a language is not ready yet
 # Yonaka language
 
 # example
