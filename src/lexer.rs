@@ -86,6 +86,18 @@ impl Lexer {
 
         if matches!(self.peek(), Some('/')) {
             self.advance();
+
+            if matches!(self.peek(), Some('/')) {
+                self.advance();
+
+                // Single-line comment
+                while !matches!(self.peek(), None | Some('\n')) {
+                    self.advance();
+                }
+
+                return self.next_token();
+            }
+
             return Token {
                 kind: SLASH,
                 pos: (start..self.pos).into(),
