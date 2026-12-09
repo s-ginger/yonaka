@@ -24,7 +24,6 @@ pub enum Expr {
     },
 }
 
-#[allow(dead_code, unused)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Operator {
     Add,
@@ -35,6 +34,9 @@ pub enum Operator {
 
     Equal,  // ==
     NEqual, // !=
+
+    Greater, // >
+    LESS,    // <
 
     GTEqual, // >=
     LTEqual, // <=

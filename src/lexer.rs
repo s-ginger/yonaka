@@ -50,8 +50,50 @@ impl Lexer {
             };
         }
 
+        if matches!(self.peek(), Some('>')) {
+            self.advance();
+
+            if matches!(self.peek(), Some('=')) {
+                self.advance();
+                return Token {
+                    kind: tokens::TokenKind::GTEQ,
+                    pos: (start..self.pos).into(),
+                };
+            }
+
+            return Token {
+                kind: tokens::TokenKind::GT,
+                pos: (start..self.pos).into(),
+            };
+        }
+
+        if matches!(self.peek(), Some('<')) {
+            self.advance();
+
+            if matches!(self.peek(), Some('=')) {
+                self.advance();
+                return Token {
+                    kind: tokens::TokenKind::LTEQ,
+                    pos: (start..self.pos).into(),
+                };
+            }
+
+            return Token {
+                kind: tokens::TokenKind::LT,
+                pos: (start..self.pos).into(),
+            };
+        }
+
         if matches!(self.peek(), Some('=')) {
             self.advance();
+
+            if matches!(self.peek(), Some('=')) {
+                self.advance();
+                return Token {
+                    kind: tokens::TokenKind::EQ,
+                    pos: (start..self.pos).into(),
+                };
+            }
 
             return Token {
                 kind: tokens::TokenKind::ASSIGN,
@@ -61,6 +103,14 @@ impl Lexer {
 
         if matches!(self.peek(), Some('!')) {
             self.advance();
+
+            if matches!(self.peek(), Some('=')) {
+                self.advance();
+                return Token {
+                    kind: tokens::TokenKind::NEQ,
+                    pos: (start..self.pos).into(),
+                };
+            }
 
             return Token {
                 kind: tokens::TokenKind::BANG,

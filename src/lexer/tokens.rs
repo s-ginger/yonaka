@@ -1,6 +1,5 @@
 use core::range::Range;
 
-#[allow(dead_code, unused)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenKind {
     EOF,
@@ -17,6 +16,13 @@ pub enum TokenKind {
     STAR,
     SLASH,
 
+    EQ,
+    NEQ,
+    GTEQ,
+    LTEQ,
+    GT,
+    LT,
+
     BANG,
 
     LPAREN,
@@ -24,7 +30,7 @@ pub enum TokenKind {
 
     BACKSLASH,
     ARROW,
-
+    #[allow(dead_code)]
     UNKNOWN,
 }
 

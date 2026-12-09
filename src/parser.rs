@@ -1,8 +1,8 @@
 mod ast;
 mod error;
 use crate::lexer::tokens::TokenKind::{
-    self, ARROW, ASSIGN, BACKSLASH, BANG, DASH, EOF, FLOAT, IDENT, INT, LPAREN, PLUS, RPAREN,
-    SLASH, STAR,
+    self, ARROW, ASSIGN, BACKSLASH, BANG, DASH, EOF, EQ, FLOAT, GT, GTEQ, IDENT, INT, LPAREN, LT,
+    LTEQ, NEQ, PLUS, RPAREN, SLASH, STAR,
 };
 use crate::lexer::{Lexer, tokens::Token};
 use crate::parser::ast::{Expr, Operator, Stmt, UnaryOp};
@@ -158,6 +158,12 @@ impl Parser {
             DASH => Operator::Subtract,
             STAR => Operator::Multiply,
             SLASH => Operator::Divide,
+            EQ => Operator::Equal,
+            NEQ => Operator::NEqual,
+            GTEQ => Operator::GTEqual,
+            LTEQ => Operator::LTEqual,
+            GT => Operator::Greater,
+            LT => Operator::LESS,
             _ => panic!("Unknown operator {}:{}", op.pos.start, op.pos.end),
         }
     }
@@ -167,8 +173,10 @@ impl Parser {
 
         while let Some(token) = self.peek() {
             let precedence = match token.kind {
-                PLUS | DASH => 1,
-                STAR | SLASH => 2,
+                EQ | NEQ => 1,
+                LT | GT | LTEQ | GTEQ => 2,
+                PLUS | DASH => 3,
+                STAR | SLASH => 4,
                 _ => break,
             };
 
@@ -265,6 +273,7 @@ mod tests {
     use crate::parser::ast::Expr::{self, Identifier};
     use crate::{
         lexer::Lexer,
+        parser::ast::Operator,
         parser::{Parser, ast::Stmt},
     };
 
@@ -300,6 +309,23 @@ mod tests {
         let ast = parse("a = --5");
 
         assert_eq!(ast.len(), 1);
+    }
+
+    #[test]
+    fn equal_test() {
+        let ast = parse("a = a != z");
+
+        assert_eq!(
+            ast[0],
+            Stmt::Define {
+                name: "a".to_string(),
+                body: Expr::Binary {
+                    left: Box::new(Identifier("a".to_string())),
+                    right: Box::new(Identifier("z".to_string())),
+                    op: Operator::NEqual
+                }
+            }
+        );
     }
 
     #[test]
